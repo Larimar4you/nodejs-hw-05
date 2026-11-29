@@ -144,8 +144,24 @@ export const refresh = async (
 ) => {
   const { refreshToken } = req.body;
 
+  let payload: jwt.JwtPayload;
+
   try {
-    jwt.verify(refreshToken, process.env.JWT_SECRET!);
+    const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET!);
+
+    if (
+      typeof decoded === "string" ||
+      typeof decoded.sub !== "string" ||
+      !/^[1-9]\d*$/.test(decoded.sub) ||
+      typeof decoded.jti !== "string" ||
+      !decoded.jti
+    ) {
+      return res.status(401).json({
+        error: "Invalid refresh token payload",
+      });
+    }
+
+    payload = decoded;
   } catch {
     return res.status(401).json({
       error: "Invalid or expired refresh token",
@@ -161,4 +177,104 @@ export const refresh = async (
       error: "Invalid or expired refresh token",
     });
   }
+
+  if (String(storedToken.userId) !== payload.sub) {
+    return res.status(401).json({
+      error: "Invalid refresh token",
+    });
+  }
+
+  const newAccessToken = jwt.sign(
+    { sub: String(storedToken.userId) },
+    process.env.JWT_SECRET!,
+    { expiresIn: "15m" },
+  );
+
+  const newRefreshToken = jwt.sign(
+    {
+      sub: String(storedToken.userId),
+      jti: randomUUID(),
+    },
+    process.env.JWT_SECRET!,
+    { expiresIn: "7d" },
+  );
+
+  const rotated = await prisma.$transaction(async (tx) => {
+    const deleted = await tx.refreshToken.deleteMany({
+      where: {
+        id: storedToken.id,
+        token: refreshToken,
+      },
+    });
+
+    if (deleted.count !== 1) {
+      return false;
+    }
+
+    await tx.refreshToken.create({
+      data: {
+        token: newRefreshToken,
+        userId: storedToken.userId,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+    });
+
+    return true;
+  });
+
+  if (!rotated) {
+    return res.status(401).json({
+      error: "Invalid or already used refresh token",
+    });
+  }
+
+  return res.status(200).json({
+    accessToken: newAccessToken,
+    refreshToken: newRefreshToken,
+  });
+};
+
+export const me = async (req: Request, res: Response) => {
+  const userId = Number(req.user?.sub);
+
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    return res.status(401).json({
+      error: "Invalid user",
+    });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      name: true,
+      createdAt: true,
+    },
+  });
+
+  if (!user) {
+    return res.status(401).json({
+      error: "User not found",
+    });
+  }
+
+  return res.status(200).json(user);
+};
+
+export const logout = async (req: Request, res: Response) => {
+  const userId = Number(req.user?.sub);
+
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    return res.status(401).json({
+      error: "Invalid user",
+    });
+  }
+
+  await prisma.refreshToken.deleteMany({
+    where: { userId },
+  });
+
+  return res.status(204).send();
 };
