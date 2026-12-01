@@ -15,3 +15,31 @@ export const validateBody =
     req.body = result.data;
     next();
   };
+
+export const validateParams =
+  (schema: ZodType) => (req: Request, res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req.params);
+
+    if (!result.success) {
+      return res.status(400).json({
+        error: "Validation failed",
+        details: result.error.flatten(),
+      });
+    }
+
+    next();
+  };
+
+export const validateQuery =
+  (schema: ZodType) => (req: Request, res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req.query);
+
+    if (!result.success) {
+      return res.status(400).json({
+        error: "Validation failed",
+        details: result.error.flatten(),
+      });
+    }
+
+    next();
+  };

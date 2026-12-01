@@ -8,17 +8,27 @@ import {
 } from "../controllers/announcements.controller.ts";
 
 import { authenticate } from "../middleware/authenticate.ts";
-import { validateBody } from "../middleware/validate.ts";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+} from "../middleware/validate.ts";
 import {
   CreateAnnouncementSchema,
   UpdateAnnouncementSchema,
+  AnnouncementParamsSchema,
+  AnnouncementQuerySchema,
 } from "../validators/announcements.validator.ts";
 
 const router = Router();
 
-router.get("/", getAnnouncements);
+router.get("/", validateQuery(AnnouncementQuerySchema), getAnnouncements);
 
-router.get("/:id", getAnnouncementById);
+router.get(
+  "/:id",
+  validateParams(AnnouncementParamsSchema),
+  getAnnouncementById,
+);
 
 router.post(
   "/",
@@ -30,10 +40,17 @@ router.post(
 router.patch(
   "/:id",
   authenticate,
+  validateParams(AnnouncementParamsSchema),
   validateBody(UpdateAnnouncementSchema),
   updateAnnouncement,
 );
 
-router.delete("/:id", authenticate, deleteAnnouncement);
+router.delete(
+  "/:id",
+  authenticate,
+  validateParams(AnnouncementParamsSchema),
+
+  deleteAnnouncement,
+);
 
 export default router;

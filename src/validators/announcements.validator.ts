@@ -16,3 +16,15 @@ export const UpdateAnnouncementSchema =
 export type CreateAnnouncementInput = z.infer<typeof CreateAnnouncementSchema>;
 
 export type UpdateAnnouncementInput = z.infer<typeof UpdateAnnouncementSchema>;
+
+
+export const AnnouncementParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
+
+export const AnnouncementQuerySchema = z.object({
+  page: z.coerce.number().int().positive().optional(),
+  search: z.string().optional(),
+  sort: z.enum(["newest", "oldest"]).optional(),
+});
+
