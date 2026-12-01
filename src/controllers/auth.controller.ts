@@ -43,12 +43,6 @@ export const login = async (
     { expiresIn: "15m" },
   );
 
-  await prisma.refreshToken.deleteMany({
-    where: {
-      userId: user.id,
-    },
-  });
-
   const refreshToken = jwt.sign(
     {
       sub: String(user.id),
@@ -59,12 +53,20 @@ export const login = async (
     { expiresIn: "7d" },
   );
 
-  await prisma.refreshToken.create({
-    data: {
-      token: refreshToken,
-      userId: user.id,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.refreshToken.deleteMany({
+      where: {
+        userId: user.id,
+      },
+    });
+
+    await tx.refreshToken.create({
+      data: {
+        token: refreshToken,
+        userId: user.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+    });
   });
 
   return res.status(200).json({
@@ -194,7 +196,7 @@ export const refresh = async (
   }
 
   const newAccessToken = jwt.sign(
-    { 
+    {
       sub: String(storedToken.userId),
       type: "access",
     },
