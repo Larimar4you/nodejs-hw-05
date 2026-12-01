@@ -27,7 +27,11 @@ export const authenticate = (
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET!);
 
-    if (typeof decoded === "string" || typeof decoded.sub !== "string") {
+    if (
+      typeof decoded === "string" ||
+      typeof decoded.sub !== "string" ||
+      decoded.type !== "access"
+    ) {
       return res.status(401).json({
         error: "Invalid token",
       });

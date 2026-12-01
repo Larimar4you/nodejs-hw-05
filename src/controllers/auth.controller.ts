@@ -35,7 +35,10 @@ export const login = async (
   }
 
   const accessToken = jwt.sign(
-    { sub: String(user.id) },
+    {
+      sub: String(user.id),
+      type: "access",
+    },
     process.env.JWT_SECRET!,
     { expiresIn: "15m" },
   );
@@ -50,6 +53,7 @@ export const login = async (
     {
       sub: String(user.id),
       jti: randomUUID(),
+      type: "refresh",
     },
     process.env.JWT_SECRET!,
     { expiresIn: "7d" },
@@ -104,7 +108,10 @@ export const register = async (
   });
 
   const accessToken = jwt.sign(
-    { sub: String(user.id) },
+    {
+      sub: String(user.id),
+      type: "access",
+    },
     process.env.JWT_SECRET!,
     { expiresIn: "15m" },
   );
@@ -113,6 +120,7 @@ export const register = async (
     {
       sub: String(user.id),
       jti: randomUUID(),
+      type: "refresh",
     },
     process.env.JWT_SECRET!,
     { expiresIn: "7d" },
@@ -151,6 +159,7 @@ export const refresh = async (
 
     if (
       typeof decoded === "string" ||
+      decoded.type !== "refresh" ||
       typeof decoded.sub !== "string" ||
       !/^[1-9]\d*$/.test(decoded.sub) ||
       typeof decoded.jti !== "string" ||
@@ -185,7 +194,10 @@ export const refresh = async (
   }
 
   const newAccessToken = jwt.sign(
-    { sub: String(storedToken.userId) },
+    { 
+      sub: String(storedToken.userId),
+      type: "access",
+    },
     process.env.JWT_SECRET!,
     { expiresIn: "15m" },
   );
@@ -194,6 +206,7 @@ export const refresh = async (
     {
       sub: String(storedToken.userId),
       jti: randomUUID(),
+      type: "refresh",
     },
     process.env.JWT_SECRET!,
     { expiresIn: "7d" },
